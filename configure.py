@@ -33,7 +33,7 @@ def main():
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*", prefix):
         parser.error("env-prefix must contain uppercase letters, digits or underscores")
 
-    old_module = (ROOT / "go.mod").read_text().splitlines()[0].removeprefix("module ")
+    old_module = (ROOT / "go.mod").read_text(encoding="utf-8").splitlines()[0].removeprefix("module ")
     values = {
         "owner": args.owner,
         "repository": args.repository,
@@ -48,7 +48,7 @@ def main():
         # Keep upstream skills byte-identical to the recorded source.
         if ".agents/skills/" in path.relative_to(ROOT).as_posix():
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         text = text.replace(old_module, f"github.com/{args.owner}/{args.repository}")
         text = re.sub(r"\{\{([a-z_]+)\}\}", lambda match: values.get(match[1], match[0]), text)
         if path.suffix == ".go":
@@ -56,7 +56,7 @@ def main():
             text = text.replace("package skeleton", f"package {args.package_name}")
             text = text.replace("Package skeleton ", f"Package {args.package_name} ")
             text = text.replace("SKELETON_", prefix + "_")
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8", newline="\n")
     for name in ("SKELETON.md", "tests/test_configure.py", "configure.py"):
         (ROOT / name).unlink()
     if args.github:
