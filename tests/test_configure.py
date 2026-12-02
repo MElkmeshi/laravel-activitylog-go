@@ -22,6 +22,8 @@ class ConfigureTest(unittest.TestCase):
             self.assertFalse((target / "SKELETON.md").exists())
             self.assertIn("module github.com/spatie/example-go", (target / "go.mod").read_text())
             self.assertIn("example", (target / "skeleton.go").read_text())
+            for path in target.glob("*.go"):
+                self.assertNotIn(b"\r\n", path.read_bytes())
             for path in target.rglob("*.md"):
                 self.assertNotIn("{{repository}}", path.read_text())
             subprocess.run(["go", "mod", "tidy"], cwd=target, check=True)
