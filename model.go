@@ -2,6 +2,7 @@ package activitylog
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -9,6 +10,29 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/model"
 )
+
+// ModelReference identifies a saved model using its native primary key and morph
+// name, never its route key. Attributes supply optional description placeholders.
+func ModelReference[M any](m *M, attributes Attributes) (Reference, error) {
+	if m == nil {
+		return Reference{}, fmt.Errorf("activitylog: a saved model is required")
+	}
+	key := model.Keys([]M{*m})[0]
+	if key == nil || reflect.ValueOf(key).IsZero() {
+		return Reference{}, fmt.Errorf("activitylog: model must have a saved primary key")
+	}
+	return Reference{Type: model.MorphName[M](), ID: fmt.Sprint(key), Attributes: attributes}, nil
+}
+
+// For starts an activity performed on a saved application model. Use
+// ModelReference when a snapshot needs description attributes or an explicit causer.
+func For[M any](ctx context.Context, m *M) (*Pending, error) {
+	ref, err := ModelReference(m, nil)
+	if err != nil {
+		return nil, err
+	}
+	return From(ctx).Activity().PerformedOn(ref), nil
+}
 
 // Snapshot supplies formatted and raw attributes explicitly, including related values.
 // Laravel Go has no PHP fillable, guarded or lazy-loading metadata to infer them from.

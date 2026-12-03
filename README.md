@@ -7,12 +7,16 @@
 The `laravel-activitylog-go` package provides functions to log the activities of the users of your app. It can also automatically log native model events. Activities are stored in the `activity_log` table.
 
 ```go
-record, err := activitylog.From(ctx).Activity().
-    PerformedOn(activitylog.Reference{Type: "article", ID: "007"}).
-    CausedBy(activitylog.Reference{Type: "user", ID: "42"}).
+pending, err := activitylog.For(ctx, &article)
+if err != nil {
+    return err
+}
+record, err := pending.
     WithProperty("customProperty", "customValue").
     Log(ctx, "Look mum, I logged something")
 ```
+
+`For` derives the saved model's primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. `ModelReference(&user, attributes)` creates the same reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
 
 ## Support us
 
@@ -27,7 +31,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-activitylog-go@v0.1.0
+go get github.com/spatie/laravel-activitylog-go@v0.1.1
 ```
 
 Install the package explicitly in `bootstrap/app.go`:

@@ -2,6 +2,12 @@
 
 All notable changes will be documented here.
 
+## v0.1.1
+
+- Add `For` and `ModelReference` helpers for saved application models.
+- Use native primary keys and morph aliases rather than custom route keys.
+- Document model-based subjects and causers while keeping explicit references and custom stores.
+
 ## v0.1.0
 
 - Initial Go port of Laravel Activitylog, based on the PHP v5 source and the Rust port.

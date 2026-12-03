@@ -170,6 +170,38 @@ type Article struct {
 
 func (Article) TableName() string { return "articles" }
 
+type routedArticle struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+}
+
+func (routedArticle) MorphName() string    { return "articles" }
+func (routedArticle) RouteKeyName() string { return "slug" }
+
+func TestModelActivitiesUsePrimaryKeysAndMorphNames(t *testing.T) {
+	client := newApp(t, al.New())
+	ctx := client.Context()
+	article := routedArticle{ID: "007", Slug: "not-the-primary-key"}
+	pending, err := al.For(ctx, &article)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := requireLog(t, ctx, pending, "edited").ActivityData()
+	if *saved.SubjectType != "articles" || *saved.SubjectID != "007" {
+		t.Fatalf("wrong model identity: %+v", saved)
+	}
+	ref, err := al.ModelReference(&article, al.Attributes{"title": "News"})
+	if err != nil || ref.Attributes["title"] != "News" || ref.ID != "007" {
+		t.Fatalf("model reference: %+v %v", ref, err)
+	}
+	if _, err := al.For(ctx, &routedArticle{}); err == nil {
+		t.Fatal("unsaved model accepted")
+	}
+	if _, err := al.ModelReference[routedArticle](nil, nil); err == nil {
+		t.Fatal("nil model accepted")
+	}
+}
+
 func articleObserver(options func(Article) al.LogOptions) al.Observer[Article] {
 	return al.Observer[Article]{Options: options, Snapshot: func(_ context.Context, a Article, changes []model.Change) (al.Snapshot, *al.Snapshot, error) {
 		current := al.Snapshot{Reference: al.Reference{Type: "article", ID: strconv.FormatInt(a.ID, 10)}, Attributes: al.Attributes{"name": a.Name, "text": a.Text, "secret": "hidden", "preferences": al.Attributes{"enabled": true}}, Fillable: []string{"name", "text"}, Guarded: []string{"secret"}}

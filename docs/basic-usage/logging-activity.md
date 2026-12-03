@@ -15,19 +15,27 @@ You can retrieve activities using `From(ctx).Query(ctx, Filter{})`. Results are 
 
 ## Setting a subject
 
-You can specify on which object the activity is performed by using `PerformedOn`:
+Start an activity for a saved application model:
 
 ```go
-record, err := activitylog.From(ctx).Activity().
-    PerformedOn(activitylog.Reference{Type: "article", ID: "007"}).
-    Log(ctx, "edited")
+pending, err := activitylog.For(ctx, &article)
+if err != nil {
+    return err
+}
+record, err := pending.Log(ctx, "edited")
 ```
+
+`For` uses Laravel's primary key and morph name, never a custom route key. Nil and zero-key models return an error. Persist the model first. Native morph names default to the singular snake-case type name. Implement `MorphName() string` when existing records use a different alias.
+
+`ModelReference(&article, activitylog.Attributes{"title": article.Title})` returns a reference with explicit placeholder attributes. Pass it to `PerformedOn` when descriptions need a snapshot. `PerformedOn(activitylog.Reference{Type: "article", ID: "007"})` remains available for external identities or explicit mappings.
 
 Both the type and ID are stored. Models are not lazy-loaded. Use `model.Find[Article](ctx, *record.ActivityData().SubjectID)` when needed.
 
 ## Setting a causer
 
 Set who or what caused the activity with `CausedBy(Reference{Type: "user", ID: "42"})`. Without it, the package resolves the causer when `Log` is called, not when the builder is created. `Tap` resolves it before the callback and freezes that choice. `Anonymous()` explicitly suppresses default resolution.
+
+For a saved model, use `causer, err := activitylog.ModelReference(&user, nil)`, handle the error, then call `pending.CausedBy(causer)`. The model helper does not change causer resolution or your configured store and logging actions.
 
 ## Setting custom properties
 
