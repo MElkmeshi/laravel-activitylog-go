@@ -10,21 +10,27 @@ Without specifying a log name, activities are logged on `default`. Change `Confi
 ## Specifying a log
 
 ```go
-record, err := activitylog.From(ctx).Activity().InLog("other-log").Log(ctx, "hi")
+func logGreeting(ctx context.Context) (activitylog.Record, error) {
+	return activitylog.From(ctx).Activity().InLog("other-log").Log(ctx, "hi")
+}
 ```
 
 ## Specifying a log for each model
 
-Set `LogOptions.LogName` to a string pointer. Nil uses the package default. Go uses strings rather than PHP backed enums. Convert a custom string type with `string(value)` when calling `InLog`.
+Set `LogOptions.LogName` to a string pointer. Nil uses the package default.
+
+## Using a string constant as log name
+
+Go uses strings rather than PHP backed enums. Convert a custom string type with `string(value)` when calling `InLog`.
 
 ## Retrieving activity
 
 ```go
-activities, err := activitylog.From(ctx).Query(ctx, activitylog.Filter{
-    Logs: []string{"default", "other-log"},
-})
+func activities(ctx context.Context) ([]activitylog.Record, error) {
+	return activitylog.From(ctx).Query(ctx, activitylog.Filter{
+		Logs: []string{"default", "other-log"},
+	})
+}
 ```
 
-An empty log slice applies no log filter. Combine it with `Subject`, `Causer` and `Event`. `Activity` is also a native model over the default table, so advanced queries can use `model.Query[activitylog.Activity]()`. Use the logger's `Query` when you configured a custom store or connection.
-
-Log names are non-null strings in this Go schema. Use an empty string if you do not want a named log. This differs from PHP's nullable log name.
+Leave `Logs` empty to retrieve activity from every log.

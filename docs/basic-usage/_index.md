@@ -1,4 +1,4 @@
 ---
 title: Basic usage
-weight: 10
+weight: 1
 ---

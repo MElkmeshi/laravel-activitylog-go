@@ -8,8 +8,10 @@ In many cases you may want to set the causer for a block of code, for example in
 ## Scoped causer
 
 ```go
-scoped := activitylog.WithCauser(ctx, &activitylog.Reference{Type: "user", ID: "42"})
-err := model.Update(scoped, &product, db.Values{"name": "New name"})
+func updateProduct(ctx context.Context, product *Product) error {
+	scoped := activitylog.WithCauser(ctx, &activitylog.Reference{Type: "user", ID: "42"})
+	return model.Update(scoped, product, db.Values{"name": "New name"})
+}
 ```
 
 Manual logs and model observers that receive `scoped` use this causer. The original `ctx` remains unchanged, including after errors or panics. Use `WithCauser(ctx, nil)` to request anonymous logging explicitly.

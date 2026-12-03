@@ -26,9 +26,7 @@ go run . activitylog:clean --days=7
 go run . activitylog:clean --days=7 --force my_log_channel
 ```
 
-Retention must be a positive integer no greater than 3650000. A record exactly at the cutoff survives. The cutoff uses calendar days and the framework clock. You can also call `From(ctx).Clean(ctx, 7, nil)`, or pass a log-name pointer instead of nil.
-
-The configured store and cleanup action apply to both the command and the Go API.
+The `--days` option overrides the configured retention for this run. It must be a positive number of days.
 
 ## MySQL: rebuild index and reclaim space after clean
 

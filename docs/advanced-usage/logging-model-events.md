@@ -6,36 +6,44 @@ weight: 1
 The package can automatically log events such as when a model is created, updated and deleted. Register `Observe` listeners for each model in the application's `Listeners` option. A typed `Observer` supplies the model's identity, snapshots and optional logging policy.
 
 ```go
-observer := activitylog.Observer[Article]{
-    Snapshot: func(ctx context.Context, article Article, changes []model.Change) (activitylog.Snapshot, *activitylog.Snapshot, error) {
-        current := activitylog.Snapshot{
-            Reference: activitylog.Reference{Type: "article", ID: strconv.FormatInt(article.ID, 10)},
-            Attributes: activitylog.Attributes{"name": article.Name, "text": article.Text},
-        }
-        previous := current
-        previous.Attributes = activitylog.Attributes{"name": article.Name, "text": article.Text}
-        for _, change := range changes {
-            previous.Attributes[change.Column] = change.Old
-        }
-        return current, &previous, nil
-    },
-    Options: func(article Article) activitylog.LogOptions {
-        options := activitylog.DefaultOptions()
-        options.Attributes = []string{"name", "text"}
-        return options
-    },
+func activityOptions() laravel.Options {
+	observer := activitylog.Observer[Article]{
+		Snapshot: func(ctx context.Context, article Article, changes []model.Change) (activitylog.Snapshot, *activitylog.Snapshot, error) {
+			current := activitylog.Snapshot{
+				Reference:  activitylog.Reference{Type: "article", ID: strconv.FormatInt(article.ID, 10)},
+				Attributes: activitylog.Attributes{"name": article.Name, "text": article.Text},
+			}
+			previous := current
+			previous.Attributes = activitylog.Attributes{"name": article.Name, "text": article.Text}
+			for _, change := range changes {
+				previous.Attributes[change.Column] = change.Old
+			}
+			return current, &previous, nil
+		},
+		Options: func(article Article) activitylog.LogOptions {
+			options := activitylog.DefaultOptions()
+			options.Attributes = []string{"name", "text"}
+			return options
+		},
+	}
+	return laravel.Options{
+		Packages:  []laravel.Package{activitylog.New()},
+		Listeners: activitylog.Observe(observer),
+	}
 }
-
-options.Listeners = append(options.Listeners, activitylog.Observe(observer)...)
 ```
 
-Here `options` is your `laravel.Options` value and `Article` is your native model. Import `context`, `strconv`, `go.laravel.com/model` and this package. No trait or global model registry is needed. Omitting `Options` records events without tracking attributes.
+`Article` is your native model. Import `context`, `strconv`, `go.laravel.com/model`, this package and alias `go.laravel.com` as `laravel`. Omitting `Options` records events without tracking attributes.
+
+## Basics of Logging Configuration
+
+Set `Fillable` to log all names supplied in `Snapshot.Fillable`. Set `Unguarded` to log attributes not listed in `Snapshot.Guarded`. These can be combined with `Attributes`, including `[]string{"*"}` to log every attribute.
 
 ## Basic example of what is logged
 
 Creating an article records `Event` and `Description` as `created`, with selected values under `AttributeChanges["attributes"]`. Updating it records both `attributes` and `old`. Deleting it records only `old`.
 
-The snapshot function receives native `model.Change` values on update. It must reconstruct old formatted or related values when those differ from stored values. The package does not guess PHP accessor, casting or relationship behavior. Return errors rather than silently omitting failed relationship lookups.
+The snapshot function receives native `model.Change` values on update. Reconstruct old formatted or related values there when those differ from stored values.
 
 ## Customizing the events being logged
 
@@ -73,9 +81,13 @@ Set `OnlyDirty = true` and `LogEmpty = false`. This prevents empty logs when sel
 
 Set `Except = []string{"password"}`. Package-wide `DefaultExceptAttributes` is merged with this list. Exclusions match selected attribute names exactly, as in PHP. To exclude a selected JSON path, use its full arrow name. Do not select the whole parent object if it contains secrets you want to omit.
 
-## Using the CausesActivity and HasActivity relationships
+## Using the CausesActivity relationship
 
-Go does not need traits. Query `Filter{Subject: &reference}` or `Filter{Causer: &reference}`. Both filters include the model type as well as ID and may be combined with logs and event filters. Native bulk query updates do not dispatch per-model events, so use individual model operations when audit events are required.
+To retrieve activities caused by a model, use `Filter{Causer: &reference}`. Go does not need a trait for this.
+
+## Using the HasActivity relationship
+
+To retrieve activities performed on a model, use `Filter{Subject: &reference}`. Both filters include the model type as well as its ID.
 
 ## Using the ActivityEvent enum
 
@@ -85,9 +97,17 @@ Use the string constants `Created`, `Updated`, `Deleted` and `Restored`. All eve
 
 The observer recognizes an update that changes `deleted_at` from a non-nil value to nil and records `restored`, not a duplicate `updated`. Laravel Go v0.1.0 has no PHP SoftDeletes trait. Your application owns the soft-delete behavior and filtering. For a custom deleted column or restoration mechanism, dispatch an application event with `RecordEvent`.
 
+## Querying activity
+
+Use the logger's `Query` method to retrieve activity. Combine subject, causer, log and event filters with `activitylog.Filter`. See [logging activity](../basic-usage/logging-activity.md).
+
 ## Disabling logging on demand
 
 Return `LogOptions.Disabled = true` for a specific model instance, or pass a `WithoutLogging` context to suppress all package activity in that scope. Other model listeners continue running.
+
+### Enable logging again
+
+Use the original context to log again after a `WithoutLogging` scope.
 
 ## Tap Activity before logged from event
 
@@ -96,3 +116,5 @@ Set `Observer.BeforeLogging` to `func(context.Context, Article, *Activity) error
 ## Logging on pivot models
 
 A pivot model needs a stable identity to be an activity subject. Supply that identity in its snapshot and register its own typed observer. There is no automatic pivot-model discovery.
+
+Native bulk updates and deletes do not dispatch per-model events. Use individual model operations when activity logs are required.

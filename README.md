@@ -8,13 +8,13 @@ The `laravel-activitylog-go` package provides functions to log the activities of
 
 ```go
 func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
-    return activitylog.Log(ctx, article, "Look mum, I logged something", func(pending *activitylog.Pending) {
-        pending.WithProperty("customProperty", "customValue")
-    })
+	return activitylog.Log(ctx, article, "Look mum, I logged something", func(pending *activitylog.Pending) {
+		pending.WithProperty("customProperty", "customValue")
+	})
 }
 ```
 
-Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. `Log` derives its primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. Omit the callback for a plain log. Callbacks run in order and can use every pending-activity setting. The context's logger, custom store, actions, hooks and causer resolution still apply. Use `For` to retain a builder or handle fallible configuration such as `Tap`. `ModelReference(&user, attributes)` creates a reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
+Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. Omit the callback for a plain log.
 
 ## Support us
 
@@ -36,14 +36,14 @@ Install the package explicitly in `bootstrap/app.go`:
 
 ```go
 import (
-    "github.com/spatie/laravel-activitylog-go"
-    laravel "go.laravel.com"
+	"github.com/spatie/laravel-activitylog-go"
+	laravel "go.laravel.com"
 )
 
 func Options() laravel.Options {
-    return laravel.Options{
-        Packages: []laravel.Package{ activitylog.New() },
-    }
+	return laravel.Options{
+		Packages: []laravel.Package{activitylog.New()},
+	}
 }
 ```
 
@@ -53,16 +53,14 @@ Run `go run . migrate` to create the package table. See [installation and setup]
 
 ```go
 func recentActivity(ctx context.Context) ([]activitylog.Record, error) {
-    return activitylog.From(ctx).Query(ctx, activitylog.Filter{
-        Logs: []string{"default"},
-        Limit: 20,
-    })
+	return activitylog.From(ctx).Query(ctx, activitylog.Filter{
+		Logs:  []string{"default"},
+		Limit: 20,
+	})
 }
 ```
 
-Use `r` in a handler, or `ctx` in a job, listener or command. [Observe native model events](docs/advanced-usage/logging-model-events.md), [select changed attributes](docs/advanced-usage/log-options.md), and [replace models and actions](docs/advanced-usage/customizing-actions.md) through explicit Go contracts.
-
-Causer resolution is configured with `Config.CauserResolver`, or `AuthCauser[User]` for native authentication. Request and job overrides use `WithCauser` and `WithoutLogging` contexts, not shared process state. Buffered HTTP logs flush before the response is sent. Jobs explicitly retain and flush their own logger.
+The package can also [log model events](docs/advanced-usage/logging-model-events.md). Select the attributes you want to log with [log options](docs/advanced-usage/log-options.md).
 
 See the [documentation](https://spatie.be/docs/laravel-activitylog-go/v1/introduction).
 

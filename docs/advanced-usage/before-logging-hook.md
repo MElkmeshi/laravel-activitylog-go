@@ -8,23 +8,23 @@ You can register callbacks that run on every activity right before it is saved. 
 ## Registering a callback
 
 ```go
-activitylog.New(func(cfg *activitylog.Config) {
-    cfg.BeforeLogging = []activitylog.Hook{
-        func(ctx context.Context, a *activitylog.Activity) error {
-            a.Properties["application"] = "shop"
-            return nil
-        },
-    }
-})
+func activityPackage() *activitylog.Package {
+	return activitylog.New(func(cfg *activitylog.Config) {
+		cfg.BeforeLogging = []activitylog.Hook{
+			func(ctx context.Context, a *activitylog.Activity) error {
+				a.Properties["application"] = "shop"
+				return nil
+			},
+		}
+	})
+}
 ```
 
-Both manual and automatic model-event logs run these hooks. Multiple hooks run in slice order. The settings belong to one application, not a global registry. Hooks must be safe for concurrent requests. Read request-specific values from their context instead of capturing mutable request state in configuration.
+Both manual and automatic model-event logs now include the application property.
 
-## Hook order
+## Multiple callbacks
 
-The package resolves the causer, fills timestamps, replaces description placeholders, runs `TransformChanges`, runs the observer's `BeforeLogging`, then runs package hooks. `LogAction` receives that completed draft and the selected save function. Return an error from a hook to prevent persistence.
-
-`Tap` runs earlier, before description replacement. Hook edits and timestamps are snapshotted before deferred writes.
+Add multiple hooks to `BeforeLogging`. They run in the order they appear in the slice. Return an error to prevent the activity from being saved.
 
 ## Example: batch UUID
 
