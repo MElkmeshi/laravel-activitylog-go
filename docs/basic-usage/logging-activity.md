@@ -21,15 +21,23 @@ Start an activity for a saved application model:
 
 ```go
 func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
-    pending, err := activitylog.For(ctx, article)
-    if err != nil {
-        return nil, err
-    }
-    return pending.Log(ctx, "edited")
+    return activitylog.Log(ctx, article, "edited")
 }
 ```
 
-`For` uses Laravel's primary key and morph name, never a custom route key. Nil and zero-key models return an error. Persist the model first. Native morph names default to the singular snake-case type name. Implement `MorphName() string` when existing records use a different alias.
+`Log` and `For` use Laravel's primary key and morph name, never a custom route key. Nil and zero-key models return an error. Persist the model first. Native morph names default to the singular snake-case type name. Implement `MorphName() string` when existing records use a different alias.
+
+Pass callbacks to configure the pending activity in order:
+
+```go
+func logPublished(ctx context.Context, article *Article) (activitylog.Record, error) {
+    return activitylog.Log(ctx, article, "published", func(pending *activitylog.Pending) {
+        pending.InLog("news").Event("published").WithProperty("source", "editor")
+    })
+}
+```
+
+The shortcut uses the context's logger, including `WithLogger` overrides, custom stores and models, actions, hooks, buffering and causer resolution. For fallible setup such as `Tap`, use `pending, err := activitylog.For(ctx, article)`, check the error, configure it, then call `pending.Log`.
 
 `ModelReference(&article, activitylog.Attributes{"title": article.Title})` returns a reference with explicit placeholder attributes. Pass it to `PerformedOn` when descriptions need a snapshot. `PerformedOn(activitylog.Reference{Type: "article", ID: "007"})` remains available for external identities or explicit mappings.
 

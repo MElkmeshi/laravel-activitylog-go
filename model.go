@@ -34,6 +34,20 @@ func For[M any](ctx context.Context, m *M) (*Pending, error) {
 	return From(ctx).Activity().PerformedOn(ref), nil
 }
 
+// Log records an activity on a saved model using the context's logger.
+// Configure callbacks edit the pending activity in order before it is logged.
+// Use For when configuration needs to return an error, such as Tap.
+func Log[M any](ctx context.Context, m *M, description string, configure ...func(*Pending)) (Record, error) {
+	pending, err := For(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	for _, apply := range configure {
+		apply(pending)
+	}
+	return pending.Log(ctx, description)
+}
+
 // Snapshot supplies formatted and raw attributes explicitly, including related values.
 // Laravel Go has no PHP fillable, guarded or lazy-loading metadata to infer them from.
 type Snapshot struct {

@@ -202,6 +202,57 @@ func TestModelActivitiesUsePrimaryKeysAndMorphNames(t *testing.T) {
 	}
 }
 
+func TestOneCallLogUsesScopedLoggerAndPendingConfiguration(t *testing.T) {
+	client := newApp(t, al.New(func(c *al.Config) {
+		c.BeforeLogging = []al.Hook{func(_ context.Context, a *al.Activity) error {
+			a.Description = "hook " + a.Description
+			return nil
+		}}
+	}))
+	ctx := client.Context()
+	logger := al.From(ctx).Buffered()
+	ctx = al.WithLogger(ctx, logger)
+	causer := al.Reference{Type: "users", ID: "91"}
+	ctx = al.WithCauser(ctx, &causer)
+	article := routedArticle{ID: "007", Slug: "not-the-primary-key"}
+	record, err := al.Log(ctx, &article, "edited :properties.source", func(p *al.Pending) {
+		p.InLog("news").WithProperty("source", "draft")
+	}, func(p *al.Pending) {
+		p.WithProperty("source", "editor").Event("updated")
+	})
+	if err != nil || record == nil {
+		t.Fatalf("log: %v %v", record, err)
+	}
+	client.AssertDatabaseCount("activity_log", 0)
+	if logger.PendingCount() != 1 {
+		t.Fatal("scoped buffer bypassed")
+	}
+	if err := logger.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows := records(t, ctx, logger, al.Filter{})
+	if len(rows) != 1 {
+		t.Fatalf("got %d activities, want one", len(rows))
+	}
+	a := rows[0].ActivityData()
+	if *a.SubjectType != "articles" || *a.SubjectID != "007" || *a.CauserID != "91" || a.LogName != "news" || a.Description != "hook edited editor" || a.Event != "updated" {
+		t.Fatalf("shortcut lost configuration: %+v", a)
+	}
+	if record, err := al.Log(al.WithoutLogging(ctx), &article, "disabled"); err != nil || record != nil {
+		t.Fatalf("disabled log: %v %v", record, err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := al.Log(canceled, &article, "canceled"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation: %v", err)
+	}
+	for _, invalid := range []*routedArticle{nil, {}} {
+		if _, err := al.Log(ctx, invalid, "invalid", func(*al.Pending) { t.Fatal("configured invalid model") }); err == nil {
+			t.Fatal("invalid model accepted")
+		}
+	}
+}
+
 func articleObserver(options func(Article) al.LogOptions) al.Observer[Article] {
 	return al.Observer[Article]{Options: options, Snapshot: func(_ context.Context, a Article, changes []model.Change) (al.Snapshot, *al.Snapshot, error) {
 		current := al.Snapshot{Reference: al.Reference{Type: "article", ID: strconv.FormatInt(a.ID, 10)}, Attributes: al.Attributes{"name": a.Name, "text": a.Text, "secret": "hidden", "preferences": al.Attributes{"enabled": true}}, Fillable: []string{"name", "text"}, Guarded: []string{"secret"}}
@@ -520,7 +571,13 @@ func TestCustomNativeModelUsedForSaveQueryBufferAndCleanupActions(t *testing.T) 
 	}))
 	ctx := client.Context()
 	logger := al.From(ctx)
-	record := requireLog(t, ctx, logger.Activity().CreatedAt(date.Now(ctx).AddDate(0, 0, -400)), "immediate")
+	article := routedArticle{ID: "007"}
+	record, err := al.Log(ctx, &article, "immediate", func(p *al.Pending) {
+		p.CreatedAt(date.Now(ctx).AddDate(0, 0, -400))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if record.(*Audit).Tenant != "tenant-a" {
 		t.Fatal("wrong returned model")
 	}

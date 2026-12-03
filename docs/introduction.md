@@ -9,15 +9,11 @@ Here's a little demo of how you can use it:
 
 ```go
 func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
-    pending, err := activitylog.For(ctx, article)
-    if err != nil {
-        return nil, err
-    }
-    return pending.Log(ctx, "Look mum, I logged something")
+    return activitylog.Log(ctx, article, "Look mum, I logged something")
 }
 ```
 
-Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. You can retrieve all activity using the configured store:
+Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. `Log` also accepts callbacks that configure its `*activitylog.Pending` before logging. Use `For` when you need to retain the builder or handle errors from `Tap`. Both use your configured logger and customization points. You can retrieve all activity using the configured store:
 
 ```go
 func allActivity(ctx context.Context) ([]activitylog.Record, error) {

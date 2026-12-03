@@ -2,6 +2,11 @@
 
 All notable changes will be documented here.
 
+## v0.1.2
+
+- Add `Log(ctx, model, description, configure...)` for one-call model activity logging.
+- Keep pending-activity configuration and all scoped logger customization available.
+
 ## v0.1.1
 
 - Add `For` and `ModelReference` helpers for saved application models.

@@ -8,17 +8,13 @@ The `laravel-activitylog-go` package provides functions to log the activities of
 
 ```go
 func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
-    pending, err := activitylog.For(ctx, article)
-    if err != nil {
-        return nil, err
-    }
-    return pending.
-        WithProperty("customProperty", "customValue").
-        Log(ctx, "Look mum, I logged something")
+    return activitylog.Log(ctx, article, "Look mum, I logged something", func(pending *activitylog.Pending) {
+        pending.WithProperty("customProperty", "customValue")
+    })
 }
 ```
 
-Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. `For` derives its primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. `ModelReference(&user, attributes)` creates the same reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
+Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. `Log` derives its primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. Omit the callback for a plain log. Callbacks run in order and can use every pending-activity setting. The context's logger, custom store, actions, hooks and causer resolution still apply. Use `For` to retain a builder or handle fallible configuration such as `Tap`. `ModelReference(&user, attributes)` creates a reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
 
 ## Support us
 
@@ -33,7 +29,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-activitylog-go@v0.1.1
+go get github.com/spatie/laravel-activitylog-go@v0.1.2
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
