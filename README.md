@@ -7,16 +7,18 @@
 The `laravel-activitylog-go` package provides functions to log the activities of the users of your app. It can also automatically log native model events. Activities are stored in the `activity_log` table.
 
 ```go
-pending, err := activitylog.For(ctx, &article)
-if err != nil {
-    return err
+func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
+    pending, err := activitylog.For(ctx, article)
+    if err != nil {
+        return nil, err
+    }
+    return pending.
+        WithProperty("customProperty", "customValue").
+        Log(ctx, "Look mum, I logged something")
 }
-record, err := pending.
-    WithProperty("customProperty", "customValue").
-    Log(ctx, "Look mum, I logged something")
 ```
 
-`For` derives the saved model's primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. `ModelReference(&user, attributes)` creates the same reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
+Import `context` and `github.com/spatie/laravel-activitylog-go`. `Article` is your saved application model. `For` derives its primary key and native morph name, including custom `MorphName()` aliases. Route keys are not used. `ModelReference(&user, attributes)` creates the same reference for a causer or description placeholders. Explicit `Reference` values remain available for external identities.
 
 ## Support us
 
@@ -54,10 +56,12 @@ Run `go run . migrate` to create the package table. See [installation and setup]
 ## Usage
 
 ```go
-activities, err := activitylog.From(ctx).Query(ctx, activitylog.Filter{
-    Logs: []string{"default"},
-    Subject: &activitylog.Reference{Type: "article", ID: "007"},
-})
+func recentActivity(ctx context.Context) ([]activitylog.Record, error) {
+    return activitylog.From(ctx).Query(ctx, activitylog.Filter{
+        Logs: []string{"default"},
+        Limit: 20,
+    })
+}
 ```
 
 Use `r` in a handler, or `ctx` in a job, listener or command. [Observe native model events](docs/advanced-usage/logging-model-events.md), [select changed attributes](docs/advanced-usage/log-options.md), and [replace models and actions](docs/advanced-usage/customizing-actions.md) through explicit Go contracts.

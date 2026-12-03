@@ -6,7 +6,9 @@ weight: 1
 This is the most basic way to log activity:
 
 ```go
-record, err := activitylog.From(ctx).Activity().Log(ctx, "Look mum, I logged something")
+func logActivity(ctx context.Context) (activitylog.Record, error) {
+    return activitylog.From(ctx).Activity().Log(ctx, "Look mum, I logged something")
+}
 ```
 
 Always handle the error. A disabled log returns a nil record and no error. Immediate logging returns the persisted `Record`. `record.ActivityData()` returns its standard fields. A custom store may return your application's own native model.
@@ -18,11 +20,13 @@ You can retrieve activities using `From(ctx).Query(ctx, Filter{})`. Results are 
 Start an activity for a saved application model:
 
 ```go
-pending, err := activitylog.For(ctx, &article)
-if err != nil {
-    return err
+func logEdit(ctx context.Context, article *Article) (activitylog.Record, error) {
+    pending, err := activitylog.For(ctx, article)
+    if err != nil {
+        return nil, err
+    }
+    return pending.Log(ctx, "edited")
 }
-record, err := pending.Log(ctx, "edited")
 ```
 
 `For` uses Laravel's primary key and morph name, never a custom route key. Nil and zero-key models return an error. Persist the model first. Native morph names default to the singular snake-case type name. Implement `MorphName() string` when existing records use a different alias.
@@ -40,10 +44,12 @@ For a saved model, use `causer, err := activitylog.ModelReference(&user, nil)`, 
 ## Setting custom properties
 
 ```go
-record, err := activitylog.From(ctx).Activity().
-    WithProperties(activitylog.Attributes{"request": activitylog.Attributes{"ip": "127.0.0.1"}}).
-    WithProperty("source", "import").
-    Log(ctx, "edited")
+func logImport(ctx context.Context) (activitylog.Record, error) {
+    return activitylog.From(ctx).Activity().
+        WithProperties(activitylog.Attributes{"request": activitylog.Attributes{"ip": "127.0.0.1"}}).
+        WithProperty("source", "import").
+        Log(ctx, "edited")
+}
 ```
 
 `record.ActivityData().Property("request.ip", "unknown")` reads a dot-separated property. A missing key returns the supplied fallback. Explicit JSON null stays nil. Properties are separate from `AttributeChanges`.
@@ -61,15 +67,16 @@ Use `Event("verified")`. The built-in constants are `Created`, `Updated`, `Delet
 ## Tap Activity before logged
 
 ```go
-pending := activitylog.From(ctx).Activity()
-err := pending.Tap(ctx, func(ctx context.Context, a *activitylog.Activity) error {
-    a.Properties["source"] = "import"
-    return nil
-})
-if err != nil {
-    return err
+func logTapped(ctx context.Context) (activitylog.Record, error) {
+    pending := activitylog.From(ctx).Activity()
+    if err := pending.Tap(ctx, func(ctx context.Context, a *activitylog.Activity) error {
+        a.Properties["source"] = "import"
+        return nil
+    }); err != nil {
+        return nil, err
+    }
+    return pending.Log(ctx, "edited")
 }
-record, err := pending.Log(ctx, "edited")
 ```
 
 `Tap` runs before description replacement. Put custom database columns in `Extra` after adding them with an application migration. Built-in column names cannot be replaced through `Extra`. Use a custom `Store` to hydrate custom columns into your own model. Call `Log` once per builder, then start another activity.
