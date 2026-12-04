@@ -6,3 +6,5 @@ go.work.sum
 coverage.out
 testdata/php/vendor/
 testdata/php/composer.lock
+testdata/php-v4/vendor/
+testdata/php-v4/composer.lock
