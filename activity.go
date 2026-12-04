@@ -159,11 +159,15 @@ func (s SQLStore) table() string {
 }
 
 func (s SQLStore) Save(ctx context.Context, a *Activity) (Record, error) {
-	v, err := a.values()
+	return save(ctx, s.table(), a, (*Activity).values)
+}
+
+func save(ctx context.Context, table string, a *Activity, values func(*Activity) (db.Values, error)) (Record, error) {
+	v, err := values(a)
 	if err != nil {
 		return nil, err
 	}
-	id, err := db.Table(s.table()).InsertGetID(ctx, v)
+	id, err := db.Table(table).InsertGetID(ctx, v)
 	if err != nil {
 		return nil, err
 	}
@@ -185,10 +189,14 @@ func (a *Activity) values() (db.Values, error) {
 }
 
 func (s SQLStore) SaveBatch(ctx context.Context, activities []*Activity) error {
+	return saveBatch(ctx, s.table(), activities, (*Activity).values)
+}
+
+func saveBatch(ctx context.Context, table string, activities []*Activity, toValues func(*Activity) (db.Values, error)) error {
 	var rows []db.Values
 	var previous []string
 	for _, a := range activities {
-		values, err := a.values()
+		values, err := toValues(a)
 		if err != nil {
 			return err
 		}
@@ -199,7 +207,7 @@ func (s SQLStore) SaveBatch(ctx context.Context, activities []*Activity) error {
 		slices.Sort(keys)
 		// Bound query size and keep consecutive records with the same columns together.
 		if len(rows) > 0 && (!slices.Equal(keys, previous) || len(rows)*len(keys) > 500) {
-			if err := db.Table(s.table()).Insert(ctx, rows...); err != nil {
+			if err := db.Table(table).Insert(ctx, rows...); err != nil {
 				return err
 			}
 			rows = nil
@@ -210,7 +218,7 @@ func (s SQLStore) SaveBatch(ctx context.Context, activities []*Activity) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	return db.Table(s.table()).Insert(ctx, rows...)
+	return db.Table(table).Insert(ctx, rows...)
 }
 
 // storedActivity reads the columns the PHP package's migration leaves nullable.
@@ -253,7 +261,11 @@ func deref[T any](value *T) T {
 }
 
 func (s SQLStore) Clean(ctx context.Context, cutoff time.Time, log *string) (int64, error) {
-	q := db.Table(s.table()).WhereLt("created_at", cutoff)
+	return clean(ctx, s.table(), cutoff, log)
+}
+
+func clean(ctx context.Context, table string, cutoff time.Time, log *string) (int64, error) {
+	q := db.Table(table).WhereLt("created_at", cutoff)
 	if log != nil {
 		q = q.WhereEq("log_name", *log)
 	}

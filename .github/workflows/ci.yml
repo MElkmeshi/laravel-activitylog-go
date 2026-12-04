@@ -59,7 +59,9 @@ jobs:
           extensions: pdo_sqlite
           tools: composer:v2
       - name: Install the PHP package
-        run: composer install --no-interaction --no-progress --working-dir=testdata/php
+        run: |
+          composer install --no-interaction --no-progress --working-dir=testdata/php
+          composer install --no-interaction --no-progress --working-dir=testdata/php-v4
       - name: Test against the PHP package
         env:
           ACTIVITYLOG_PHP: required
